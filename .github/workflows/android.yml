@@ -1,0 +1,55 @@
+name: Build launcher APK
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # The runner image already ships the Android SDK with licenses accepted.
+      - name: Point Gradle at the Android SDK
+        run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+
+      # No gradle-wrapper.jar in the repo (can't be made from a phone):
+      # Gradle itself is installed here at a pinned version.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build debug APK
+        run: gradle assembleDebug --stacktrace
+        working-directory: android
+
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk KoLauncher-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KoLauncher-debug
+          path: KoLauncher-debug.apk
+
+      - name: Move the latest tag to this commit
+        run: |
+          git tag -f latest
+          git push -f origin latest
+
+      - name: Publish to the latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: latest build
+          make_latest: true
+          files: KoLauncher-debug.apk
