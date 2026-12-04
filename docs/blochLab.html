@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>blochLab — LLM state vectors on Bloch spheres</title>
+<style>
+body{margin:0;font:14px system-ui;background:#fff;color:#000}
+header{padding:8px 12px;border-bottom:1px solid #000;font-weight:600}
+main{display:flex;flex-wrap:wrap;gap:8px;padding:8px}
+section{border:1px solid #000;padding:8px;flex:1 1 340px}
+canvas{width:100%;touch-action:none;border:1px solid #ccc}
+textarea{width:100%;height:70px;font:12px monospace}
+#dims label{display:inline-block;margin:2px 6px 2px 0}
+button{border:1px solid #000;background:#fff;padding:4px 8px;margin:2px}
+pre{font:11px monospace;max-height:160px;overflow:auto;background:#f4f4f4;padding:6px}
+</style></head><body>
+<header>blochLab · rond = 𝛛 · Version(tₙ) = Snapshot₀₀₀₀ + Σₖ 𝛛ₜ(State)(tₖ)</header>
+<main>
+<section>
+<b>1 · State frames</b> (one frame per line, comma numbers = embedding / active dims)
+<textarea id="src"></textarea>
+<button onclick="seed()">seed random walk</button><button onclick="load()">load</button>
+<div>frame <input id="fr" type="range" min="0" max="0" value="0" style="width:60%"> <span id="frl"></span>
+<button id="play" onclick="playing=!playing">play/pause</button></div>
+<div id="dims"></div>
+</section>
+<section><b>2 · Bloch spheres</b> (one qubit per checked dim; black = state, red = rond from previous frame at its tip) — drag to rotate
+<canvas id="bloch" width="700" height="460"></canvas></section>
+<section><b>3 · Treemap</b> (WinDirStat-style: area = |value| per dim, animated)
+<canvas id="tree" width="700" height="300"></canvas></section>
+<section><b>4 · Export</b> <label><input type="checkbox" id="useH" checked> Hadamard first</label>
+<button onclick="dl('state.qasm',qasm())">OpenQASM</button><button onclick="dl('state.rond.json',rond())">.rond (JSON)</button>
+<pre id="out"></pre></section>
+</main>
+<script>
+// Mapping (one qubit per selected dim): x ∈ [-1,1] → θ = π·(x+1)·(1/2), state RY(θ)|0⟩.
+// With H first: H|0⟩ = RY(π/2)|0⟩, so RY(θ−π/2)·H|0⟩ = RY(θ)|0⟩ (same state). φ = 2π·k·(1/n) spreads dims around the sphere (RZ).
+let F=[],sel=[],playing=false,t=0,rx=-.4,ry=.6;const $=id=>document.getElementById(id);
+function seed(){let n=8,v=Array.from({length:n},()=>Math.random()*2-1),L=[];for(let f=0;f<24;f++){L.push(v.map(x=>x.toFixed(3)).join(','));v=v.map(x=>Math.max(-1,Math.min(1,x+(Math.random()-.5)*.3)))}$('src').value=L.join('\n');load()}
+function load(){F=$('src').value.trim().split('\n').map(l=>l.split(',').map(Number).map(x=>isNaN(x)?0:x));let n=Math.max(...F.map(f=>f.length));let m=Math.max(1e-9,...F.flat().map(Math.abs));F=F.map(f=>Array.from({length:n},(_,i)=>(f[i]||0)/m));sel=Array.from({length:n},(_,i)=>i<8);$('fr').max=F.length-1;$('fr').value=0;$('dims').innerHTML=sel.map((s,i)=>`<label><input type=checkbox ${s?'checked':''} onchange="sel[${i}]=this.checked">d${i}</label>`).join('');}
+const ang=(x,i,n)=>[Math.PI*(x+1)/2,2*Math.PI*i/n];
+const xyz=([th,ph])=>[Math.sin(th)*Math.cos(ph),Math.sin(th)*Math.sin(ph),Math.cos(th)];
+function proj([x,y,z],cx,cy,r){let a=Math.cos(ry)*x+Math.sin(ry)*y,b=-Math.sin(ry)*x+Math.cos(ry)*y;let c=Math.cos(rx)*z-Math.sin(rx)*b;return[cx+r*a,cy-r*c]}
+function frameAt(t){let i=Math.floor(t),f=t-i,A=F[i]||[],B=F[Math.min(i+1,F.length-1)]||A;return A.map((x,k)=>x+(B[k]-x)*f)}
+function drawBloch(){let c=$('bloch'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);let idx=sel.map((s,i)=>s?i:-1).filter(i=>i>=0);if(!idx.length)return;
+ let cols=Math.ceil(Math.sqrt(idx.length)),rows=Math.ceil(idx.length/cols),w=c.width/cols,h=c.height/rows,r=Math.min(w,h)*.38;
+ let cur=frameAt(t),prev=frameAt(Math.max(0,t-1)),n=cur.length;
+ idx.forEach((d,j)=>{let cx=w*(j%cols)+w/2,cy=h*Math.floor(j/cols)+h/2;g.strokeStyle='#bbb';g.beginPath();g.arc(cx,cy,r,0,7);g.stroke();
+  for(let e of[[1,0,0],[0,1,0],[0,0,1]]){let[p,q]=proj(e,cx,cy,r),[p2,q2]=proj(e.map(v=>-v),cx,cy,r);g.beginPath();g.moveTo(p2,q2);g.lineTo(p,q);g.stroke()}
+  let v=xyz(ang(cur[d],d,n)),u=xyz(ang(prev[d],d,n)),[a,b]=proj(v,cx,cy,r);g.strokeStyle='#000';g.lineWidth=2;g.beginPath();g.moveTo(cx,cy);g.lineTo(a,b);g.stroke();
+  let dv=v.map((x,k)=>x-u[k]),[a2,b2]=proj(v.map((x,k)=>x+dv[k]*3),cx,cy,r);g.strokeStyle='#d00';g.beginPath();g.moveTo(a,b);g.lineTo(a2,b2);g.stroke();g.lineWidth=1;
+  g.fillStyle='#000';g.fillText(`d${d}  x=${cur[d].toFixed(2)}`,cx-r,cy+r+12)})}
+function drawTree(){let c=$('tree'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);let cur=frameAt(t);let items=sel.map((s,i)=>s?{i,v:Math.abs(cur[i])+1e-3}:null).filter(Boolean).sort((a,b)=>b.v-a.v);
+ (function lay(it,x,y,w,h,horiz){if(!it.length)return;if(it.length==1){let k=it[0];g.fillStyle=`hsl(${k.i*47%360},60%,${cur[k.i]<0?35:65}%)`;g.fillRect(x,y,w,h);g.strokeStyle='#000';g.strokeRect(x,y,w,h);g.fillStyle='#000';g.fillText('d'+k.i,x+3,y+12);return}
+  let tot=it.reduce((s,k)=>s+k.v,0),acc=0,m=0;while(acc<tot/2&&m<it.length-1)acc+=it[m++].v;let A=it.slice(0,m),B=it.slice(m),fa=acc/tot;
+  if(horiz){lay(A,x,y,w*fa,h,!horiz);lay(B,x+w*fa,y,w*(1-fa),h,!horiz)}else{lay(A,x,y,w,h*fa,!horiz);lay(B,x,y+h*fa,w,h*(1-fa),!horiz)}})(items,0,0,c.width,c.height,true)}
+function qasm(){let f=F[+$('fr').value]||[],idx=sel.map((s,i)=>s?i:-1).filter(i=>i>=0),H=$('useH').checked,n=f.length;
+ let s=`OPENQASM 2.0;\ninclude "qelib1.inc";\n// frame ${$('fr').value}, dims ${idx.join(',')}\nqreg q[${idx.length}];\n`;
+ idx.forEach((d,j)=>{let[th,ph]=ang(f[d],d,n);if(H)s+=`h q[${j}];\nry(${(th-Math.PI/2).toFixed(6)}) q[${j}];\n`;else s+=`ry(${th.toFixed(6)}) q[${j}];\n`;s+=`rz(${ph.toFixed(6)}) q[${j}];\n`});return s}
+function rond(){let idx=sel.map((s,i)=>s?i:-1).filter(i=>i>=0);return JSON.stringify({format:'rond/0.1',C:F[0],dims:idx,ronds:F.slice(1).map((f,k)=>f.map((x,i)=>+(x-F[k][i]).toFixed(6))),rule:'State(t_n)=C+Σ_{k=1..n} rond_k'},null,1)}
+function dl(n,s){$('out').textContent=s;let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s]));a.download=n;a.click()}
+let drag=null,c=$('bloch');c.onpointerdown=e=>drag=[e.clientX,e.clientY];onpointerup=()=>drag=null;onpointermove=e=>{if(!drag)return;ry+=(e.clientX-drag[0])*.01;rx+=(e.clientY-drag[1])*.01;drag=[e.clientX,e.clientY]};
+$('fr').oninput=()=>t=+$('fr').value;
+(function loop(){if(playing&&F.length>1){t+=.03;if(t>=F.length-1)t=0;$('fr').value=Math.floor(t)}$('frl').textContent=t.toFixed(2)+' / '+(F.length-1);drawBloch();drawTree();if(!playing)$('out').textContent=$('out').textContent||qasm();requestAnimationFrame(loop)})();
+seed();
+</script></body></html>
