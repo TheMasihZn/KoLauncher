@@ -15,13 +15,18 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
 
 /**
  * KoLauncher: KOReader-style black/white home screen.
  * - Home = search + list; nav = Home + Back only.
  * - Pinned row (from launcher.csv, editable without rebuilding): Reader (KOReader), screenCam, Claude, ...
  * - Every row is an intent: label,package,action,data,class  (empty fields = default launch intent)
- * - Menu button: set default launcher, edit pins, send to device, reload, all apps.
+ * - Menu button: set default launcher, edit pins, send to device, laptop address, reload, all apps.
+ * - Send to device: POST to eventsServer.py (/add) on the laptop over LAN when an address is set,
+ *   otherwise (or on failure) the Android share chooser.
  */
 class MainActivity : Activity() {
 
@@ -32,6 +37,12 @@ class MainActivity : Activity() {
     private var apps: List<Entry> = emptyList()
 
     private val csv by lazy { File(getExternalFilesDir(null), "launcher.csv") }
+    private val prefs by lazy { getSharedPreferences("kolauncher", MODE_PRIVATE) }
+
+    /** eventsServer.py base address on the laptop, e.g. http://192.168.1.20:8000 (empty = share chooser only). */
+    private var laptop: String
+        get() = prefs.getString("laptop", "") ?: ""
+        set(v) = prefs.edit().putString("laptop", v.trim().trimEnd('/')).apply()
 
     private val defaultCsv = """
         label,package,action,data,class
@@ -132,14 +143,48 @@ class MainActivity : Activity() {
         catch (x: Exception) { toast("cannot open ${e.label}: ${x.message}") }
     }
 
-    /** "Link to device": share text/link through any installed bridge (KDE/Zorin Connect, Quick Share, Telegram...). */
+    /** "Link to device": direct POST to the laptop's eventsServer.py when set, else any share bridge (KDE/Zorin Connect, Quick Share, Telegram...). */
     private fun sendToDevice(preset: String) {
         val input = EditText(this).apply { setText(preset); hint = "text or link to send" }
-        AlertDialog.Builder(this).setTitle("Send to device").setView(input)
-            .setPositiveButton("send") { _, _ ->
-                val s = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, input.text.toString())
-                startActivity(Intent.createChooser(s, "Send to device"))
-            }.setNegativeButton("cancel", null).show()
+        val d = AlertDialog.Builder(this).setTitle("Send to device").setView(input)
+            .setNegativeButton("cancel", null)
+            .setNeutralButton("share…") { _, _ -> shareChooser(input.text.toString()) }
+        if (laptop.isEmpty()) d.setPositiveButton("send") { _, _ -> shareChooser(input.text.toString()) }
+        else d.setPositiveButton("send to laptop") { _, _ -> postToLaptop(input.text.toString()) }
+        d.show()
+    }
+
+    private fun shareChooser(text: String) {
+        val s = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(s, "Send to device"))
+    }
+
+    /** POST {"text": ..., "source": "KoLauncher"} to <laptop>/add; falls back to the share chooser if it fails. */
+    private fun postToLaptop(text: String) {
+        val url = "$laptop/add"
+        Thread {
+            val err = try {
+                val c = URL(url).openConnection() as HttpURLConnection
+                c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 3000; c.readTimeout = 5000
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                val body = JSONObject().put("text", text).put("source", "KoLauncher").toString()
+                c.outputStream.use { it.write(body.toByteArray()) }
+                val code = c.responseCode
+                c.disconnect()
+                if (code in 200..299) null else "HTTP $code"
+            } catch (x: Exception) { x.message ?: x.javaClass.simpleName }
+            runOnUiThread {
+                if (err == null) toast("sent to laptop")
+                else { toast("laptop unreachable ($err), opening share"); shareChooser(text) }
+            }
+        }.start()
+    }
+
+    private fun setLaptop() {
+        val box = EditText(this).apply { setText(laptop); hint = "http://192.168.x.x:port (empty = share only)"; isSingleLine = true }
+        AlertDialog.Builder(this).setTitle("Laptop eventsServer address").setView(box)
+            .setPositiveButton("save") { _, _ -> laptop = box.text.toString() }
+            .setNegativeButton("cancel", null).show()
     }
 
     private fun longPress(e: Entry, pinned: Boolean) {
@@ -155,14 +200,15 @@ class MainActivity : Activity() {
     }
 
     private fun showMenu() {
-        val items = arrayOf("Set as default launcher", "Edit pins (launcher.csv)", "Send to device", "Reload", "Android settings")
+        val items = arrayOf("Set as default launcher", "Edit pins (launcher.csv)", "Send to device", "Laptop address", "Reload", "Android settings")
         AlertDialog.Builder(this).setItems(items) { _, w ->
             when (w) {
                 0 -> startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                 1 -> editPins()
                 2 -> sendToDevice("")
-                3 -> { loadApps(); render() }
-                4 -> startActivity(Intent(Settings.ACTION_SETTINGS))
+                3 -> setLaptop()
+                4 -> { loadApps(); render() }
+                5 -> startActivity(Intent(Settings.ACTION_SETTINGS))
             }
         }.show()
     }

@@ -1,0 +1,25 @@
+name: Plugin and script checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua 5.1 (KOReader's Lua dialect) and ShellCheck
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1 shellcheck
+
+      - name: Lua syntax and plugin _meta.lua checks
+        run: lua5.1 tests/check_lua.lua $(git ls-files 'mine/*.lua' 'main.lua')
+
+      - name: ShellCheck (errors only) on shell scripts
+        run: shellcheck -S error $(git ls-files 'mine/*.sh' 'tests/*.sh')
+
+      - name: rand.sh tests
+        run: bash tests/test_rand.sh
