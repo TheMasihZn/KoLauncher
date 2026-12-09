@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
-    <application android:label="KoLauncher" android:theme="@android:style/Theme.Material.NoActionBar">
+    <!-- Send to device: plain HTTP POST to eventsServer.py on the home LAN -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="KoLauncher" android:theme="@android:style/Theme.Material.NoActionBar"
+        android:usesCleartextTraffic="true">
         <activity android:name=".MainActivity" android:exported="true"
             android:launchMode="singleTask" android:stateNotNeeded="true"
             android:windowSoftInputMode="adjustResize" android:excludeFromRecents="true">

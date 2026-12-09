@@ -3,6 +3,8 @@ name: Build launcher APK
 on:
   push:
     branches: [master]
+  pull_request:
+    paths: ["android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 
 permissions:
@@ -42,11 +44,13 @@ jobs:
           path: KoLauncher-debug.apk
 
       - name: Move the latest tag to this commit
+        if: github.event_name != 'pull_request'
         run: |
           git tag -f latest
           git push -f origin latest
 
       - name: Publish to the latest release
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest

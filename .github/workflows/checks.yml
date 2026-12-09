@@ -1,0 +1,40 @@
+name: Checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install luajit, shellcheck, busybox
+        run: sudo apt-get update && sudo apt-get install -y luajit shellcheck busybox
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install blochLab test deps
+        run: pip install -r tests/blochlab/requirements.txt
+
+      # rand.sh runs under sh, bash and busybox sh (KOReader on Kindle uses BusyBox)
+      - name: Run all checks
+        run: tests/run_all.sh
+
+  blochlab-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run the blochLab test image
+        run: |
+          docker build -t blochlab-tests tests/blochlab
+          docker run --rm -v "$PWD:/repo" blochlab-tests
