@@ -19,6 +19,8 @@ fire intents to run other apps, has Claude in its menu, a menu button, full laun
 ## Next (in order)
 - [ ] 1. Masih: install APK from https://github.com/TheMasihZn/KoLauncher/releases/tag/latest, ☰ > Set as default launcher, report what breaks
 - [ ] 2. Embed screenCam controls (start/stop record) as a pinned intent once screenCam exposes an exported action
-- [ ] 3. Device mesh: replace share chooser with direct send over LAN to eventsServer.py (POST /add) on the Zorin laptop
+  (2026-12-09: still blocked. screenCam's CaptureService has START/STOP actions but is exported=false, and START needs the MediaProjection consent from an Activity.)
+- [x] 3. Device mesh: direct send over LAN to eventsServer.py (POST /add) on the Zorin laptop
+  (2026-12-09: ☰ > Device address saves device.url; Send POSTs JSON {text, source, device, time}; share sheet if unset or on failure. Body shape is a guess: eventsServer.py is not in any repo.)
 - [ ] 4. Open .record files from the launcher (browse parts) — on hold until Masih says go
-- [ ] 5. Kindle side stays in mine/koreader/plugins/launcher.koplugin (Lua)
+- [x] 5. Kindle side stays in mine/koreader/plugins/launcher.koplugin (Lua) (a rule, nothing to build)

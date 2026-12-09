@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
@@ -14,14 +15,19 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.Instant
 
 /**
  * KoLauncher: KOReader-style black/white home screen.
  * - Home = search + list; nav = Home + Back only.
  * - Pinned row (from launcher.csv, editable without rebuilding): Reader (KOReader), screenCam, Claude, ...
  * - Every row is an intent: label,package,action,data,class  (empty fields = default launch intent)
- * - Menu button: set default launcher, edit pins, send to device, reload, all apps.
+ * - Menu button: set default launcher, edit pins, send to device, device address, reload, all apps.
+ * - Send to device: POST straight to the laptop over LAN (device.url), share sheet as fallback.
  */
 class MainActivity : Activity() {
 
@@ -32,6 +38,8 @@ class MainActivity : Activity() {
     private var apps: List<Entry> = emptyList()
 
     private val csv by lazy { File(getExternalFilesDir(null), "launcher.csv") }
+    /** One line: the LAN endpoint of eventsServer.py, e.g. http://192.168.1.20:8000/add. Empty = share sheet only. */
+    private val deviceUrl by lazy { File(getExternalFilesDir(null), "device.url") }
 
     private val defaultCsv = """
         label,package,action,data,class
@@ -132,14 +140,54 @@ class MainActivity : Activity() {
         catch (x: Exception) { toast("cannot open ${e.label}: ${x.message}") }
     }
 
-    /** "Link to device": share text/link through any installed bridge (KDE/Zorin Connect, Quick Share, Telegram...). */
+    /**
+     * "Link to device": POST the text to eventsServer.py on the laptop (device.url) as JSON
+     * {"text", "source", "device", "time"}. No address set, or the POST fails -> share sheet
+     * (KDE/Zorin Connect, Quick Share, Telegram...).
+     */
     private fun sendToDevice(preset: String) {
         val input = EditText(this).apply { setText(preset); hint = "text or link to send" }
-        AlertDialog.Builder(this).setTitle("Send to device").setView(input)
+        val url = lanUrl()
+        AlertDialog.Builder(this).setTitle(if (url.isEmpty()) "Send to device" else "Send to $url").setView(input)
             .setPositiveButton("send") { _, _ ->
-                val s = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, input.text.toString())
-                startActivity(Intent.createChooser(s, "Send to device"))
-            }.setNegativeButton("cancel", null).show()
+                val text = input.text.toString()
+                if (url.isEmpty()) shareSheet(text) else postToLan(url, text)
+            }
+            .setNeutralButton("share…") { _, _ -> shareSheet(input.text.toString()) }
+            .setNegativeButton("cancel", null).show()
+    }
+
+    private fun lanUrl() = if (deviceUrl.exists()) deviceUrl.readText().trim() else ""
+
+    private fun shareSheet(text: String) {
+        val s = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(s, "Send to device"))
+    }
+
+    private fun postToLan(url: String, text: String) {
+        val body = JSONObject().put("text", text).put("source", "KoLauncher")
+            .put("device", Build.MODEL).put("time", Instant.now().toString()).toString().toByteArray()
+        Thread {
+            val err = try {
+                val c = URL(url).openConnection() as HttpURLConnection
+                c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 3000; c.readTimeout = 5000
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                c.outputStream.use { it.write(body) }
+                val code = c.responseCode; c.disconnect()
+                if (code in 200..299) null else "HTTP $code"
+            } catch (x: Exception) { x.message ?: x.javaClass.simpleName }
+            runOnUiThread {
+                if (err == null) toast("sent")
+                else { toast("LAN send failed ($err), using share sheet"); shareSheet(text) }
+            }
+        }.start()
+    }
+
+    private fun editDeviceUrl() {
+        val box = EditText(this).apply { setText(lanUrl()); hint = "http://192.168.1.20:8000/add"; isSingleLine = true }
+        AlertDialog.Builder(this).setTitle("Device address (empty = share sheet)").setView(box)
+            .setPositiveButton("save") { _, _ -> deviceUrl.writeText(box.text.toString().trim() + "\n") }
+            .setNegativeButton("cancel", null).show()
     }
 
     private fun longPress(e: Entry, pinned: Boolean) {
@@ -155,14 +203,15 @@ class MainActivity : Activity() {
     }
 
     private fun showMenu() {
-        val items = arrayOf("Set as default launcher", "Edit pins (launcher.csv)", "Send to device", "Reload", "Android settings")
+        val items = arrayOf("Set as default launcher", "Edit pins (launcher.csv)", "Send to device", "Device address", "Reload", "Android settings")
         AlertDialog.Builder(this).setItems(items) { _, w ->
             when (w) {
                 0 -> startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                 1 -> editPins()
                 2 -> sendToDevice("")
-                3 -> { loadApps(); render() }
-                4 -> startActivity(Intent(Settings.ACTION_SETTINGS))
+                3 -> editDeviceUrl()
+                4 -> { loadApps(); render() }
+                5 -> startActivity(Intent(Settings.ACTION_SETTINGS))
             }
         }.show()
     }

@@ -13,6 +13,8 @@ M=2147483647  # Modulus (2^31 - 1)
 # CSV file to search; can be overridden by environment variable or first arg
 CSV_FILE_ENV=${CSV_FILE:-}
 CSV_FILE_ARG=${1:-}
+# A numeric first argument is a requested index (main.lua passes one), not a CSV path
+case "$CSV_FILE_ARG" in ''|*[!0-9]*) ;; *) CSV_FILE_ARG= ;; esac
 
 gen_seed() {
     # Use /dev/urandom because Kindle 'date' does not support nanoseconds (%N)
@@ -88,9 +90,9 @@ EOF
 
 resolve_csv_file() {
     local chosen
-    if [[ -n "$CSV_FILE_ARG" ]]; then
+    if [ -n "$CSV_FILE_ARG" ]; then
         chosen="$CSV_FILE_ARG"
-    elif [[ -n "$CSV_FILE_ENV" ]]; then
+    elif [ -n "$CSV_FILE_ENV" ]; then
         chosen="$CSV_FILE_ENV"
     else
         # Fallback: resolve CSV relative to this script's directory
@@ -115,14 +117,14 @@ select_row_by_number() {
 
 main() {
     # Help flag
-    if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
         usage
         exit 0
     fi
 
     local csv
     csv=$(resolve_csv_file)
-    if [[ ! -f "$csv" ]]; then
+    if [ ! -f "$csv" ]; then
         echo "CSV file not found: $csv" >&2
         exit 1
     fi
@@ -132,7 +134,7 @@ main() {
     local row_idx
 
     # If first argument is a number, use it as n
-    if [[ "$1" =~ ^[0-9]+$ ]]; then
+    if [ -n "$1" ] && [ -z "$(printf %s "$1" | tr -d 0-9)" ]; then
         n=$1
         k=$(( (n - 1) / 2 ))
         row_idx=$(( k + 2 ))
@@ -167,7 +169,7 @@ main() {
         # Determine row count to provide a helpful message
         local total_rows
         total_rows=$(wc -l < "$csv" 2>/dev/null | tr -d '[:space:]')
-        if [[ -z "$total_rows" ]]; then total_rows=0; fi
+        if [ -z "$total_rows" ]; then total_rows=0; fi
         echo "Requested row $n does not exist in $csv (total rows: $total_rows)" >&2
         exit 2
     fi
