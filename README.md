@@ -18,127 +18,77 @@
 7) so please don't install or uninstall everything and move on with your life.
 
 The wrest is ai-generated tl;dr good luck reading it!!! 
-# KoLauncher / KOReader Plugin Playground
+
+# KoLauncher
 
 Overview
-This repository contains:
-- A compiled snapshot of KOReader under compiled/koreader.
-- A custom KOReader plugin under mine/RandEst.koplugin (Lua + shell script) called "Est." that runs a small Bash script (rand.sh) to select a row from a CSV and display it in KOReader.
-- A Windows batch script (intellijRunConfiguration.bat) intended to deploy a koreader/ folder to a connected Kindle over USB.
+This repository holds two things that grow together:
+- KOReader plugins for a Kindle (Lua + shell), under mine/koreader/plugins.
+- An Android home-screen app (Kotlin, no dependencies), under android/, that works as Masih's launcher.
+There is also blochLab (docs/blochLab.html), a single-file page that draws LLM state vectors on Bloch spheres.
 
-The primary purpose is to experiment with KOReader and a custom plugin, and to sync a KOReader build to a Kindle device for testing.
-
-
-Tech stack
-- Languages: Lua (KOReader and plugin), Bash (rand.sh), Windows Batch (deployment script).
-- Framework/runtime: KOReader (embedded Lua runtime on e-readers).
-- Package manager: none used in this repository.
-- Target device: Kindle (or other Linux-based e-readers supported by KOReader).
+KOReader itself is not stored here. The plugins are copied into an existing KOReader install on the device.
 
 
 Project structure
-- compiled/ — prebuilt KOReader tree (apps, plugins, resources, etc.).
-  - compiled/koreader — KOReader files to place on the device.
-- mine/RandEst.koplugin — custom plugin code.
-  - main.lua — plugin entry point and KOReader UI bindings.
-  - _meta.lua — plugin metadata (name, description).
-  - rand.sh — Bash script invoked by the plugin; prints selected CSV row.
-  - source.csv — default data file consumed by rand.sh.
-- intellijRunConfiguration.bat — Windows deployment helper (copies koreader/ to Kindle drive).
+- mine/koreader/plugins/*.koplugin — the KOReader plugins:
+  - AndroidInputBridge — use an Android device nearby as an input device.
+  - cheatsheet — cheat sheets (Data/, MDA/).
+  - estekhareh — picks a row from source.csv with rand.sh and shows it.
+  - gestures — gesture support (KOReader's own gestures plugin, kept here).
+  - kualrunner — run KUAL-style search bar codes (e.g. ;un) from KOReader.
+  - launcher — create and run user shell scripts from KOReader (the Kindle side of KoLauncher).
+  - projecttitle — alternative file browser and history views.
+  - replace — template for a new plugin (every field says REPLACE).
+  - usbauto — enter USB Mass Storage automatically when a cable is connected.
+- mine/Desktop/alpine — scripts to run an Alpine Linux chroot and kterm on the Kindle.
+- android/ — the KoLauncher APK. Plan and progress: android/PLAN.record.md.
+- docs/blochLab.html — blochLab. Tests in tests/blochlab.
+- inject.bat — copy every plugin to .compiled/koreader/plugins, then scp them to the Kindle.
+- inject_single.bat — the same for one plugin.
+- ORCHESTRATION.record.md — work queue for any LLM that picks this up.
 
 
-Requirements
-- Windows (for the provided deployment script) with PowerShell and Robocopy available.
-- A Kindle (or compatible device) mounted as a Windows drive.
-- KOReader file tree ready to deploy (see Setup). The compiled snapshot is under compiled/koreader.
-- For the plugin’s shell script on-device: a POSIX shell environment with awk, head, tr, and core utilities (KOReader packages for Kindle typically provide a BusyBox shell; awk may be available as busybox awk).
+Deploy the plugins to the Kindle (Windows)
+The Kindle needs an SSH server (port 2222, user root), as set in the scripts.
+- All plugins:  inject.bat [kindle_ip]
+- One plugin:   inject_single.bat <plugin_folder_name> [kindle_ip]
+  Example:      inject_single.bat estekhareh.koplugin 192.168.218.78
+Both scripts first mirror mine/koreader/plugins into .compiled/koreader/plugins (git-ignored, the plugin's data/ folder is skipped), then copy them to /mnt/us/koreader/plugins on the Kindle. The default IP is 192.168.218.78. Set up an SSH key once to skip the password prompt (see the comments in the scripts).
+
+Without SSH: copy a plugin folder to <KindleDrive>\koreader\plugins\ over USB.
 
 
-Setup and run
-There are two parts to set up: KOReader itself and the custom plugin.
-
-1) Prepare the KOReader directory
-- Destination on device: <KindleDrive>\koreader (root of KOReader installation on the Kindle USB storage).
-- This repo’s KOReader files are in compiled/koreader.
-- You need a koreader directory at the repository root if you want to use the provided batch script as-is.
-
-Options:
-- Option A (recommended): Manually deploy compiled/koreader
-  1. Connect the Kindle; note its drive letter (e.g., K:).
-  2. Copy the contents of compiled/koreader to K:\koreader.
-
-- Option B (use the batch script): Create a koreader directory at repo root
-  1. Create a directory at the project root named koreader and copy the contents of compiled/koreader into it.
-  2. Run intellijRunConfiguration.bat. It will attempt to auto-detect the Kindle drive by label "Kindle"; otherwise it will prompt for the drive letter.
-
-NOTE: The batch script expects SRC=%SCRIPT_DIR%koreader. Currently, the repository stores KOReader under compiled/koreader. Either adjust the script locally, or create the koreader folder as described above. TODO: Decide whether to update the script or relocate compiled/koreader to koreader in VCS.
-
-2) Install the custom plugin (RandEst.koplugin)
-- Copy the folder mine/RandEst.koplugin to <Device>\koreader\plugins\RandEst.koplugin on the Kindle.
-- Ensure rand.sh is executable after copying (on device shell):
-  chmod +x /mnt/us/koreader/plugins/RandEst.koplugin/rand.sh
-- The plugin also expects a CSV file. By default it uses source.csv shipped alongside rand.sh. You can replace or edit this file as needed.
-
-3) Run on device
-- Safely eject the Kindle.
-- Launch KOReader on the device.
-- In KOReader’s main menu or the document menu, find the Est. / Est entries and choose "Run rand.sh".
-- The plugin executes rand.sh synchronously and shows the output in an info message.
+estekhareh plugin and rand.sh
+- In KOReader, open the Est. menu entry and choose "Run rand.sh", or ask for a specific odd index.
+- rand.sh picks an odd number N in 1..603 (or uses the one passed as the first argument) and prints N, then each column of data row (N+1)/2 of the CSV on its own line.
+- CSV used: the first argument if it is not a number, else $CSV_FILE, else source.csv next to the script.
+- It is POSIX sh (it runs under the Kindle's busybox sh) and needs awk, head, tr and cut.
+- Exit codes: 0 ok, 1 CSV missing, 2 bad index or row not in the CSV.
+  ./rand.sh            # random row
+  ./rand.sh 5          # row for index 5
+  CSV_FILE=other.csv ./rand.sh
 
 
-How the plugin works
-- main.lua
-  - Registers a dispatcher action (est_run_script) and adds menu items in both the main menu and document menu.
-  - Locates its own plugin directory dynamically to compute the path to rand.sh.
-  - Runs rand.sh via sh and captures stdout/stderr; displays success or failure text in an InfoMessage.
-- _meta.lua provides plugin name and localized description.
-- rand.sh
-  - Generates a pseudo-random index, selects the corresponding row from a CSV, and prints each column on its own line.
-  - Input CSV selection precedence:
-    1) First positional argument (CSV file path)
-    2) CSV_FILE environment variable
-    3) source.csv located next to rand.sh
+Android launcher (android/)
+- CI (.github/workflows/android.yml) builds a debug APK on every push to master and publishes it to the release tagged latest:
+  https://github.com/TheMasihZn/KoLauncher/releases/tag/latest
+- Pull requests get the same build, without the release.
+- Pins live in launcher.csv (Android/data/io.github.themasihzn.kolauncher/files/), format label,package,action,data,class. Edit them in the app with ☰ > Edit pins.
+- Send to device: set a LAN address with ☰ > Device address (e.g. http://192.168.1.20:8000/add). The text is then POSTed there directly; with no address, or if the POST fails, the Android share sheet opens instead.
 
 
-Commands and scripts
-- Deploy KOReader snapshot to Kindle (Windows):
-  intellijRunConfiguration.bat [DriveLetter]
-  Examples:
-  - intellijRunConfiguration.bat           (auto-detect by volume label "Kindle")
-  - intellijRunConfiguration.bat K         (use K:)
-  - intellijRunConfiguration.bat K:        (use K:)
-
-- Run the shell script locally (Linux/macOS or WSL):
-  cd mine/RandEst.koplugin
-  chmod +x rand.sh
-  ./rand.sh                 # uses source.csv next to the script
-  CSV_FILE=path/to/your.csv ./rand.sh
-  ./rand.sh path/to/your.csv
-
-Environment variables
-- CSV_FILE: Path to a CSV file for rand.sh to read instead of the default source.csv.
-
-
-Entry points
-- KOReader runtime: compiled/koreader (top-level koreader directory on the device).
-- Plugin entry: mine/RandEst.koplugin/main.lua (registered by KOReader when placed under koreader/plugins on the device).
-- Script entry: mine/RandEst.koplugin/rand.sh (invoked by the plugin, or manually on a POSIX system).
-- Deployment entry: intellijRunConfiguration.bat (expects a koreader directory at repository root).
-
-
-Testing
-- Automated tests: none in this repository. TODO: Add unit tests for Lua components (where practical) and shell script validation.
-- Manual testing suggestions:
-  1) On desktop: run rand.sh with a known small CSV and confirm output format (one column per line). Try with missing file to confirm error messages.
-  2) On device: install the plugin, open KOReader, run the menu entry, and verify output. Replace source.csv to ensure the script reads the correct file.
-
-
-Known limitations / TODOs
-- The deployment script expects a koreader folder at repo root; repository currently stores KOReader under compiled/koreader. TODO: unify layout or update script to point to compiled/koreader.
-- License file is missing. TODO: add LICENSE and clarify KOReader compiled snapshot licensing compliance and attribution.
-- No automated tests. TODO: add tests or CI for the plugin and script where feasible.
-- The bash script relies on awk, head, tr. Confirm availability on target devices or bundle minimal dependencies.
+Checks and tests
+.github/workflows/checks.yml runs on every push and pull request:
+- every .lua file is compiled with LuaJIT (syntax check, the same Lua KOReader runs),
+- every .sh file is parsed with sh -n / bash -n,
+- rand.sh is run against source.csv,
+- the blochLab tests: tests/blochlab (pytest, Node, Qiskit Aer). They check that the OpenQASM export gives the same statevector with and without the Hadamard, and that C + Σ ronds rebuilds every frame.
+Run the blochLab tests locally with
+  pip install qiskit qiskit-aer pytest numpy && python -m pytest tests/blochlab
+or with Docker:
+  docker build -t blochlab-tests -f tests/blochlab/Dockerfile . && docker run --rm blochlab-tests
 
 
 License
-No explicit license is included in this repository. TODO: Add a LICENSE file. Note that KOReader files are subject to their respective licenses; if you distribute or modify them, ensure compliance and include required notices.
+No license file yet. Third-party plugins kept here (gestures from KOReader, projecttitle) stay under their own licenses.

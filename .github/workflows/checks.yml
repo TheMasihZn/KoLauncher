@@ -1,0 +1,55 @@
+name: Checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  plugins:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LuaJIT
+        run: sudo apt-get update && sudo apt-get install -y luajit
+
+      # KOReader runs LuaJIT, so compiling with it is the syntax check that matters.
+      - name: Compile every Lua file
+        run: |
+          fail=0
+          while IFS= read -r f; do luajit -b "$f" /dev/null || fail=1; done < <(git ls-files '*.lua')
+          exit $fail
+
+      - name: Parse every shell script
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            if head -1 "$f" | grep -q bash; then bash -n "$f" || fail=1; else sh -n "$f" || fail=1; fi
+          done < <(git ls-files '*.sh')
+          exit $fail
+
+      - name: Run rand.sh (estekhareh)
+        working-directory: mine/koreader/plugins/estekhareh.koplugin
+        run: |
+          set -e
+          for shell in sh bash; do
+            out=$($shell rand.sh 5); [ "$(echo "$out" | head -1)" = 5 ]
+            $shell rand.sh > /dev/null
+            if $shell rand.sh 4 2>/dev/null; then echo "even index must fail"; exit 1; fi
+            if $shell rand.sh missing.csv 2>/dev/null; then echo "missing CSV must fail"; exit 1; fi
+          done
+
+  blochlab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install qiskit qiskit-aer pytest numpy
+      - run: python -m pytest -q tests/blochlab
