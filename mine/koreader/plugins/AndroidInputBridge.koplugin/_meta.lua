@@ -6,7 +6,7 @@ return {
     icon = "appbar.menu",                                                    -- Use a built-in KOReader icon to avoid external assets
     version = "1.0.0",                                                       -- Plugin version for updates (e.g., "1.2.3", "0.9.0")
     author = "Masih",                                                      -- Plugin creator/maintainer (e.g., "John Doe", "KOReader Team")
-    license = "TODO",                                                     -- Software license (e.g., "AGPL", "MIT", "GPL-3.0")
+    license = "All rights reserved (personal use)",                                                     -- Software license (e.g., "AGPL", "MIT", "GPL-3.0")
     category = "tools",                                                      -- Show this plugin under the Tools menu
     conflicts = {},                                                          -- List of incompatible plugins (e.g., {"old_dictionary", "legacy_widget"})
     requires = {},                                                           -- List of required plugins (e.g., {"base_widget", "settings"})
