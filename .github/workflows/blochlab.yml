@@ -1,0 +1,23 @@
+name: blochLab tests
+
+on:
+  push:
+    branches: [master]
+    paths: [docs/blochLab.html, tests/blochlab/**]
+  pull_request:
+    paths: [docs/blochLab.html, tests/blochlab/**]
+  workflow_dispatch:
+
+jobs:
+  blochlab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install qiskit qiskit-aer
+      - name: C + Σ ronds reproduces every frame (writes QASM)
+        run: node tests/blochlab/test_rond.mjs
+      - name: QASM with and without H gives the same statevector
+        run: python tests/blochlab/test_qasm.py
