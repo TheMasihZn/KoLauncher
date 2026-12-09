@@ -3,13 +3,14 @@ written 2026-12-04 09:10 Rome by Claude (Opus 5.5), last ~4% of its weekly budge
 Rule for every step: log it (import/NNNN.input.csv), write one .rond (delta) to Desktop/archive, never delete; when a step ends, State = C + Σ ronds -> new snapshot.
 
 ## P1 KoLauncher APK (android/, see android/PLAN.record.md)
-- Check Actions run "Build launcher APK" is green; if red, read the log, fix android/, push to master.
+- [x] Check Actions run "Build launcher APK" is green (2026-12-09: green on d031676).
 - Test: install release `latest` on Fold 5, set as default launcher, open Reader / screenCam / Claude from pins, ☰ menu, send-to-device.
 
 ## P2 blochLab (docs/blochLab.html, single file, no deps)
 - What it is: one Bloch sphere per selected embedding dimension (checkbox = minimal embedding Masih selects);
   black arrow = state, red arrow at its tip = rond (delta from previous frame); frames animate (seed animation);
   WinDirStat-style treemap of |value| per dim; export OpenQASM 2 (H then RY(θ−π/2) == RY(θ), plus RZ(φ)) and .rond JSON (C + ronds).
+- 2026-12-09: (a) + (b) written in tests/blochlab/ (Dockerfile included); (c) waits for Masih's answer on layers/dims.
 - Tests to write: (a) qasm with/without H gives identical statevector in Qiskit/Aer; (b) C + Σ ronds reproduces every frame exactly; (c) real LLM activations: export hidden states of local Gemma (llama.cpp / HF) per token as frames, paste into blochLab.
 - Docker to generate: python:3.12-slim + qiskit qiskit-aer + a script tests/test_qasm.py; Masih runs it on the Zorin laptop.
 - Open questions for Masih (do not guess): which layer/dims of the LLM count as "active nodes"; amplitude encoding (log2 qubits) vs one-qubit-per-dim (current).

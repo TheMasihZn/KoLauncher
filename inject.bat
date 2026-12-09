@@ -1,5 +1,5 @@
 @echo off
-setlocal EnableExtensions
+setlocal EnableExtensions EnableDelayedExpansion
 
 rem Resolve paths
 set "SCRIPT_DIR=%~dp0"
@@ -57,7 +57,7 @@ if %ERRORLEVEL% equ 0 (
   
   echo:
   set /p "RUN_SHELL=Open interactive SSH shell? (y/n): "
-  if /i "%RUN_SHELL%"=="y" (
+  if /i "!RUN_SHELL!"=="y" (
     echo Opening SSH shell to %SFTP_HOST%...
     ssh -o StrictHostKeyChecking=accept-new -t -p %SFTP_PORT% "%SFTP_USER%@%SFTP_HOST%"
   )
