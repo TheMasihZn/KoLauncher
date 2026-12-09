@@ -1,0 +1,25 @@
+name: Checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  scripts-and-lua:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install LuaJIT and ShellCheck
+        run: sudo apt-get update -q && sudo apt-get install -y -q luajit shellcheck
+
+      - name: Lua syntax (LuaJIT, like KOReader)
+        run: bash tests/check_lua.sh
+
+      - name: ShellCheck (errors only)
+        run: git ls-files '*.sh' | xargs shellcheck -S error
+
+      - name: rand.sh tests
+        run: bash tests/test_rand.sh

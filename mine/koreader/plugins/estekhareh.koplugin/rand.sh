@@ -13,6 +13,8 @@ M=2147483647  # Modulus (2^31 - 1)
 # CSV file to search; can be overridden by environment variable or first arg
 CSV_FILE_ENV=${CSV_FILE:-}
 CSV_FILE_ARG=${1:-}
+# A bare number as first arg is a requested index (see main), not a CSV path.
+case "$CSV_FILE_ARG" in ''|*[!0-9]*) ;; *) CSV_FILE_ARG="" ;; esac
 
 gen_seed() {
     # Use /dev/urandom because Kindle 'date' does not support nanoseconds (%N)
@@ -104,12 +106,13 @@ resolve_csv_file() {
 
 select_row_by_number() {
     local csv_file=$1
-    local row_num=$2
+    local n=$2
 
-    # Print the N-th (1-based) row exactly. If not found, exit with code 3.
-    awk -v target="${row_num}" '
-        NR == target { print $0; exit 0 }
-        END { if (NR < target) exit 3 }
+    # Print the row whose filename column is "<n>.html" (rows are sorted as text,
+    # so row position != n). Exit 3 if there is no such row.
+    awk -F',' -v want="${n}.html" '
+        NR > 1 && $1 == want { print $0; found = 1; exit 0 }
+        END { if (!found) exit 3 }
     ' "$csv_file"
 }
 
@@ -129,13 +132,11 @@ main() {
 
     local k
     local n
-    local row_idx
 
     # If first argument is a number, use it as n
     if [[ "$1" =~ ^[0-9]+$ ]]; then
         n=$1
         k=$(( (n - 1) / 2 ))
-        row_idx=$(( k + 2 ))
         # Check if it is odd and in range [1, 603]
         if [ $(( n % 2 )) -eq 0 ] || [ $n -lt 1 ] || [ $n -gt 603 ]; then
             echo "Invalid index: $n (must be odd and between 1 and 603)" >&2
@@ -144,12 +145,11 @@ main() {
     else
         k=$(next_rand)
         n=$(( 2 * k + 1 ))
-        row_idx=$(( k + 2 ))
     fi
 
     local row
-    # Capture the row (k-th data row, which is NR=k+2)
-    row=$(select_row_by_number "$csv" "$row_idx")
+    # Capture the row for page n (n.html)
+    row=$(select_row_by_number "$csv" "$n")
     local code=$?
 
     if [ $code -eq 0 ] && [ -n "$row" ]; then
@@ -158,7 +158,7 @@ main() {
         # Changed: used 'echo | awk' instead of bash '<<<'
         echo "$row" | awk -F',' '{
             for (i=1; i<=NF; i++) {
-                gsub(/^\s+|\s+$/, "", $i)
+                gsub(/^[ \t\r]+|[ \t\r]+$/, "", $i)
                 print $i
             }
         }'

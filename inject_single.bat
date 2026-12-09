@@ -62,18 +62,20 @@ rem We copy the specific plugin folder to the remote plugins directory.
 rem -o StrictHostKeyChecking=accept-new allows automatic acceptance of new host keys.
 scp -o StrictHostKeyChecking=accept-new -P %SFTP_PORT% -r "%DEST%" "%SFTP_USER%@%SFTP_HOST%:%SFTP_REMOTE_BASE%/"
 
-if %ERRORLEVEL% equ 0 (
-    echo [SUCCESS] Plugin %PLUGIN_NAME% deployed to Kindle at %SFTP_HOST%:%SFTP_REMOTE_BASE%/%PLUGIN_NAME%
-    
-    echo:
-    set /p "RUN_SHELL=Open interactive SSH shell? (y/n): "
-    if /i "%RUN_SHELL%"=="y" (
-        echo Opening SSH shell to %SFTP_HOST%...
-        ssh -o StrictHostKeyChecking=accept-new -t -p %SFTP_PORT% "%SFTP_USER%@%SFTP_HOST%"
-    )
-) else (
-    echo [ERROR] Failed to deploy plugin via SFTP.
-    exit /b 1
+rem Checked right after scp. The shell prompt lives outside any ( ) block:
+rem inside one, %RUN_SHELL% would be expanded before set /p ran, so "y" never worked.
+if errorlevel 1 (
+  echo [ERROR] Failed to deploy plugin via SFTP.
+  exit /b 1
+)
+echo [SUCCESS] Plugin %PLUGIN_NAME% deployed to Kindle at %SFTP_HOST%:%SFTP_REMOTE_BASE%/%PLUGIN_NAME%
+
+echo:
+set "RUN_SHELL="
+set /p "RUN_SHELL=Open interactive SSH shell? (y/n): "
+if /i "%RUN_SHELL%"=="y" (
+  echo Opening SSH shell to %SFTP_HOST%...
+  ssh -o StrictHostKeyChecking=accept-new -t -p %SFTP_PORT% "%SFTP_USER%@%SFTP_HOST%"
 )
 
 echo:

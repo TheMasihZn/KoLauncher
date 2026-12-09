@@ -16,9 +16,12 @@ fire intents to run other apps, has Claude in its menu, a menu button, full laun
 - [x] Missing screenCam -> opens its latest GitHub release
 - [x] CI: .github/workflows/android.yml -> release tag `latest` with KoLauncher-debug.apk
 
+## Done in v0.2 (2026-12-09, Claude Opus 5.5)
+- [x] 2. screenCam pins: `Record (screenCam)` / `Stop recording (screenCam)` fire `io.github.themasihzn.screencam.action.RECORD` / `.STOP`; screenCam's MainActivity exports both (screenCam PR, same branch name). Old launcher.csv files get the two rows added once.
+- [x] 3. Device mesh: ☰ > Device mesh address (e.g. `http://<zorin-ip>:<port>/add`); Send to device POSTs JSON `{"text","from","ts"}` there, falls back to the share chooser. Body format is a guess: eventsServer.py is not in any repo Claude can see, so adjust whichever side differs.
+- [x] CI: actions on Node 24 majors, APK also builds on pull requests (release only from master), new Checks workflow (Lua syntax, ShellCheck, rand.sh tests).
+
 ## Next (in order)
 - [ ] 1. Masih: install APK from https://github.com/TheMasihZn/KoLauncher/releases/tag/latest, ☰ > Set as default launcher, report what breaks
-- [ ] 2. Embed screenCam controls (start/stop record) as a pinned intent once screenCam exposes an exported action
-- [ ] 3. Device mesh: replace share chooser with direct send over LAN to eventsServer.py (POST /add) on the Zorin laptop
 - [ ] 4. Open .record files from the launcher (browse parts) — on hold until Masih says go
 - [ ] 5. Kindle side stays in mine/koreader/plugins/launcher.koplugin (Lua)

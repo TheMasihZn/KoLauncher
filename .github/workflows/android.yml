@@ -3,6 +3,7 @@ name: Build launcher APK
 on:
   push:
     branches: [master]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -12,9 +13,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -25,7 +26,7 @@ jobs:
 
       # No gradle-wrapper.jar in the repo (can't be made from a phone):
       # Gradle itself is installed here at a pinned version.
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.10.2"
 
@@ -36,18 +37,21 @@ jobs:
       - name: Name the APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk KoLauncher-debug.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: KoLauncher-debug
           path: KoLauncher-debug.apk
 
+      # Pull requests only build and upload the artifact; master moves `latest`.
       - name: Move the latest tag to this commit
+        if: github.event_name != 'pull_request'
         run: |
           git tag -f latest
           git push -f origin latest
 
       - name: Publish to the latest release
-        uses: softprops/action-gh-release@v2
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: latest
           name: latest build
