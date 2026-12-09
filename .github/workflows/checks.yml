@@ -1,0 +1,26 @@
+name: Checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LuaJIT, shellcheck and BusyBox
+        run: sudo apt-get update -q && sudo apt-get install -y -q luajit shellcheck busybox
+
+      - name: Lint (Lua syntax, shellcheck)
+        run: sh tests/lint.sh
+
+      - name: rand.sh tests (dash)
+        run: sh tests/rand_sh_test.sh
+
+      # Kindle runs `sh` as BusyBox ash
+      - name: rand.sh tests (BusyBox ash)
+        run: SHELL_UNDER_TEST="busybox sh" sh tests/rand_sh_test.sh
