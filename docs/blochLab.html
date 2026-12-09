@@ -55,7 +55,9 @@ function drawTree(){let c=$('tree'),g=c.getContext('2d');g.clearRect(0,0,c.width
 function qasm(){let f=F[+$('fr').value]||[],idx=sel.map((s,i)=>s?i:-1).filter(i=>i>=0),H=$('useH').checked,n=f.length;
  let s=`OPENQASM 2.0;\ninclude "qelib1.inc";\n// frame ${$('fr').value}, dims ${idx.join(',')}\nqreg q[${idx.length}];\n`;
  idx.forEach((d,j)=>{let[th,ph]=ang(f[d],d,n);if(H)s+=`h q[${j}];\nry(${(th-Math.PI/2).toFixed(6)}) q[${j}];\n`;else s+=`ry(${th.toFixed(6)}) q[${j}];\n`;s+=`rz(${ph.toFixed(6)}) q[${j}];\n`});return s}
-function rond(){let idx=sel.map((s,i)=>s?i:-1).filter(i=>i>=0);return JSON.stringify({format:'rond/0.1',C:F[0],dims:idx,ronds:F.slice(1).map((f,k)=>f.map((x,i)=>+(x-F[k][i]).toFixed(6))),rule:'State(t_n)=C+Σ_{k=1..n} rond_k'},null,1)}
+// rond/0.2: values are integers in units of `scale` (1e-6), so C + Σ ronds is exact (no float drift).
+// rond/0.1 rounded the ronds but not C, so the sum drifted away from the real frames.
+function rond(){let idx=sel.map((s,i)=>s?i:-1).filter(i=>i>=0),S=1e-6,Q=F.map(f=>f.map(x=>Math.round(x/S)||0));return JSON.stringify({format:'rond/0.2',scale:S,C:Q[0],dims:idx,ronds:Q.slice(1).map((f,k)=>f.map((x,i)=>x-Q[k][i])),rule:'State(t_n)=scale·(C+Σ_{k=1..n} rond_k)'},null,1)}
 function dl(n,s){$('out').textContent=s;let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s]));a.download=n;a.click()}
 let drag=null,c=$('bloch');c.onpointerdown=e=>drag=[e.clientX,e.clientY];onpointerup=()=>drag=null;onpointermove=e=>{if(!drag)return;ry+=(e.clientX-drag[0])*.01;rx+=(e.clientY-drag[1])*.01;drag=[e.clientX,e.clientY]};
 $('fr').oninput=()=>t=+$('fr').value;

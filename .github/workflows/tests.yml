@@ -1,0 +1,31 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install luajit and shellcheck
+        run: sudo apt-get update && sudo apt-get install -y luajit shellcheck
+      - name: Check KOReader plugins (Lua) and shell scripts
+        run: tests/check_scripts.sh
+
+  blochlab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install qiskit qiskit-aer pytest
+      - name: blochLab qasm + rond tests
+        run: pytest -q tests

@@ -4,12 +4,16 @@ Rule for every step: log it (import/NNNN.input.csv), write one .rond (delta) to 
 
 ## P1 KoLauncher APK (android/, see android/PLAN.record.md)
 - Check Actions run "Build launcher APK" is green; if red, read the log, fix android/, push to master.
+  - [x] 2026-12-09 Claude: last run on d031676 is green, nothing to fix.
 - Test: install release `latest` on Fold 5, set as default launcher, open Reader / screenCam / Claude from pins, ☰ menu, send-to-device.
 
 ## P2 blochLab (docs/blochLab.html, single file, no deps)
 - What it is: one Bloch sphere per selected embedding dimension (checkbox = minimal embedding Masih selects);
   black arrow = state, red arrow at its tip = rond (delta from previous frame); frames animate (seed animation);
   WinDirStat-style treemap of |value| per dim; export OpenQASM 2 (H then RY(θ−π/2) == RY(θ), plus RZ(φ)) and .rond JSON (C + ronds).
+- [x] 2026-12-09 Claude: (a) + (b) + Docker done -> tests/test_qasm.py, tests/blochlab_export.mjs, tests/Dockerfile, CI tests.yml.
+  Bug found: rond/0.1 rounded ronds but not C, so C + Σ ronds drifted. Now rond/0.2 = integers in units of scale (1e-6), exact.
+  Still open: (c) needs local Gemma on the Zorin laptop; the open questions below.
 - Tests to write: (a) qasm with/without H gives identical statevector in Qiskit/Aer; (b) C + Σ ronds reproduces every frame exactly; (c) real LLM activations: export hidden states of local Gemma (llama.cpp / HF) per token as frames, paste into blochLab.
 - Docker to generate: python:3.12-slim + qiskit qiskit-aer + a script tests/test_qasm.py; Masih runs it on the Zorin laptop.
 - Open questions for Masih (do not guess): which layer/dims of the LLM count as "active nodes"; amplitude encoding (log2 qubits) vs one-qubit-per-dim (current).
