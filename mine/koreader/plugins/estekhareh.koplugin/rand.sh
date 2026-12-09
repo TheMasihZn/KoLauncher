@@ -64,15 +64,18 @@ next_rand(){
 
 usage() {
     cat <<EOF
-Usage: ./randCSV.sh [CSV_FILE]
+Usage: ./rand.sh [CSV_FILE | INDEX]
 
 Description:
   Generates a pseudo-random odd integer in the range 1..603 and selects the row
   at that 1-based index from the provided CSV (i.e., the N-th row), then prints
   each column in that row on a new line.
 
+A numeric first argument INDEX (odd, 1..603) picks that entry instead of a
+random one; the CSV then comes from CSV_FILE or the default.
+
 CSV selection order:
-  1) First positional argument [CSV_FILE], if provided
+  1) First positional argument [CSV_FILE], if provided and not a number
   2) Environment variable CSV_FILE, if set
   3) Defaults to ./source.csv
 
@@ -88,7 +91,8 @@ EOF
 
 resolve_csv_file() {
     local chosen
-    if [[ -n "$CSV_FILE_ARG" ]]; then
+    # A numeric first argument is a row index (see main), not a CSV path
+    if [[ -n "$CSV_FILE_ARG" && ! "$CSV_FILE_ARG" =~ ^[0-9]+$ ]]; then
         chosen="$CSV_FILE_ARG"
     elif [[ -n "$CSV_FILE_ENV" ]]; then
         chosen="$CSV_FILE_ENV"
@@ -158,7 +162,7 @@ main() {
         # Changed: used 'echo | awk' instead of bash '<<<'
         echo "$row" | awk -F',' '{
             for (i=1; i<=NF; i++) {
-                gsub(/^\s+|\s+$/, "", $i)
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i)
                 print $i
             }
         }'
