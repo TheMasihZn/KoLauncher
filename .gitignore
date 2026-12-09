@@ -2,3 +2,5 @@
 /.compiled/
 /.koreader/
 /.compiled/koreader/
+__pycache__/
+.pytest_cache/
