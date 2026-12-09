@@ -50,20 +50,21 @@ rem This copies the local 'plugins' folder (%DEST%) into the remote base path.
 rem -o StrictHostKeyChecking=accept-new allows automatic acceptance of new host keys.
 scp -o StrictHostKeyChecking=accept-new -P %SFTP_PORT% -r "%DEST%" "%SFTP_USER%@%SFTP_HOST%:%SFTP_REMOTE_BASE%/"
 
-echo ...
 
-if %ERRORLEVEL% equ 0 (
-  echo [SUCCESS] KOReader plugins deployed to Kindle at %SFTP_HOST%:%SFTP_REMOTE_BASE%/plugins
-  
-  echo:
-  set /p "RUN_SHELL=Open interactive SSH shell? (y/n): "
-  if /i "%RUN_SHELL%"=="y" (
-    echo Opening SSH shell to %SFTP_HOST%...
-    ssh -o StrictHostKeyChecking=accept-new -t -p %SFTP_PORT% "%SFTP_USER%@%SFTP_HOST%"
-  )
-) else (
+rem Checked right after scp. The shell prompt lives outside any ( ) block:
+rem inside one, %RUN_SHELL% would be expanded before set /p ran, so "y" never worked.
+if errorlevel 1 (
   echo [ERROR] Failed to deploy plugins via SFTP.
   exit /b 1
+)
+echo [SUCCESS] KOReader plugins deployed to Kindle at %SFTP_HOST%:%SFTP_REMOTE_BASE%/plugins
+
+echo:
+set "RUN_SHELL="
+set /p "RUN_SHELL=Open interactive SSH shell? (y/n): "
+if /i "%RUN_SHELL%"=="y" (
+  echo Opening SSH shell to %SFTP_HOST%...
+  ssh -o StrictHostKeyChecking=accept-new -t -p %SFTP_PORT% "%SFTP_USER%@%SFTP_HOST%"
 )
 
 echo:
