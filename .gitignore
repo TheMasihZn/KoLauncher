@@ -2,3 +2,6 @@
 /.compiled/
 /.koreader/
 /.compiled/koreader/
+/android/**/build/
+/android/.gradle/
+/android/local.properties

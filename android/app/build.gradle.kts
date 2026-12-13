@@ -43,3 +43,8 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    // JVM unit tests for the queue core (queue/QueueStore.kt, queue/QueueSync.kt); nothing ships in the APK.
+    testImplementation("junit:junit:4.13.2")
+}

@@ -14,6 +14,8 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import io.github.themasihzn.kolauncher.queue.QueueSyncService
+import io.github.themasihzn.kolauncher.queue.QueueUi
 import java.io.File
 
 /**
@@ -21,7 +23,8 @@ import java.io.File
  * - Home = search + list; nav = Home + Back only.
  * - Pinned row (from launcher.csv, editable without rebuilding): Reader (KOReader), screenCam, Claude, ...
  * - Every row is an intent: label,package,action,data,class  (empty fields = default launch intent)
- * - Menu button: set default launcher, edit pins, send to device, reload, all apps.
+ * - Menu button: set default launcher, edit pins, send to device, reload, all apps, queue.
+ * - Queue: a folder synced device-to-device over Wi-Fi Direct (see queue/QueueSyncService.kt).
  */
 class MainActivity : Activity() {
 
@@ -69,7 +72,7 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    override fun onResume() { super.onResume(); loadApps(); render() }
+    override fun onResume() { super.onResume(); loadApps(); render(); QueueSyncService.refresh(this) }
 
     // Home pressed while already home: clear search, stay put (windows untouched).
     override fun onNewIntent(intent: Intent?) { super.onNewIntent(intent); search.setText("") }
@@ -155,7 +158,7 @@ class MainActivity : Activity() {
     }
 
     private fun showMenu() {
-        val items = arrayOf("Set as default launcher", "Edit pins (launcher.csv)", "Send to device", "Reload", "Android settings")
+        val items = arrayOf("Set as default launcher", "Edit pins (launcher.csv)", "Send to device", "Reload", "Android settings", "Queue (sync with nearby devices)")
         AlertDialog.Builder(this).setItems(items) { _, w ->
             when (w) {
                 0 -> startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
@@ -163,6 +166,7 @@ class MainActivity : Activity() {
                 2 -> sendToDevice("")
                 3 -> { loadApps(); render() }
                 4 -> startActivity(Intent(Settings.ACTION_SETTINGS))
+                5 -> QueueUi.show(this)
             }
         }.show()
     }
